@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AquaMonitor — Water Quality Monitoring System</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg-primary:#ffffff;--bg-secondary:#f5f5f4;--bg-tertiary:#eeede8;
+  --text-primary:#1a1a18;--text-secondary:#5f5e5a;--text-tertiary:#888780;
+  --border:rgba(0,0,0,0.12);--border-md:rgba(0,0,0,0.22);
+  --radius-md:8px;--radius-lg:12px;
+  --blue:#185FA5;--blue-light:#E6F1FB;--blue-mid:#378ADD;
+  --green:#639922;--green-light:#EAF3DE;
+  --amber:#BA7517;--amber-light:#FAEEDA;
+  --red:#E24B4A;--red-light:#FCEBEB;
+}
+@media(prefers-color-scheme:dark){
+  :root{
+    --bg-primary:#1e1e1c;--bg-secondary:#2a2a28;--bg-tertiary:#242422;
+    --text-primary:#f0efea;--text-secondary:#b4b2a9;--text-tertiary:#888780;
+    --border:rgba(255,255,255,0.1);--border-md:rgba(255,255,255,0.2);
+    --blue-light:#0c2d4a;--green-light:#172e08;--amber-light:#2e1e04;--red-light:#2e0e0e;
+  }
+}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg-tertiary);color:var(--text-primary);min-height:100vh}
+.dash{max-width:1100px;margin:0 auto;padding:1.5rem 1rem 3rem}
+.header{display:flex;align-items:center;gap:12px;margin-bottom:1.5rem;padding-bottom:1.25rem;border-bottom:0.5px solid var(--border)}
+.logo{width:40px;height:40px;border-radius:10px;background:var(--blue);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.logo svg{width:22px;height:22px}
+.header-text h1{font-size:20px;font-weight:600;color:var(--text-primary)}
+.header-text p{font-size:12px;color:var(--text-secondary);margin-top:2px}
+.kpi-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:1.25rem}
+.kpi{background:var(--bg-primary);border:0.5px solid var(--border);border-radius:var(--radius-md);padding:14px 16px}
+.kpi-label{font-size:11px;color:var(--text-secondary);margin-bottom:6px;text-transform:uppercase;letter-spacing:.05em}
+.kpi-val{font-size:24px;font-weight:600;color:var(--text-primary);line-height:1}
+.kpi-sub{font-size:11px;color:var(--text-tertiary);margin-top:4px}
+.main-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1rem}
+.card{background:var(--bg-primary);border:0.5px solid var(--border);border-radius:var(--radius-lg);padding:1.125rem 1.25rem}
+.card-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem}
+.card-head h2{font-size:11px;font-weight:600;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.06em}
+.section-tag{font-size:11px;padding:3px 9px;border-radius:20px;background:var(--blue-light);color:var(--blue);font-weight:500}
+.params-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pg label{display:block;font-size:12px;color:var(--text-secondary);margin-bottom:4px}
+.pg input{width:100%;padding:8px 10px;font-size:13px;border:0.5px solid var(--border-md);border-radius:var(--radius-md);background:var(--bg-secondary);color:var(--text-primary);outline:none;transition:border-color .15s}
+.pg input:focus{border-color:var(--blue-mid)}
+.pg .unit{font-size:10px;color:var(--text-tertiary);margin-top:3px}
+.loc-row{margin-bottom:10px}
+.loc-row input{width:100%;padding:8px 10px;font-size:13px;border:0.5px solid var(--border-md);border-radius:var(--radius-md);background:var(--bg-secondary);color:var(--text-primary);outline:none}
+.loc-row input:focus{border-color:var(--blue-mid)}
+.btn-analyze{width:100%;margin-top:12px;padding:11px;font-size:14px;font-weight:600;cursor:pointer;border-radius:var(--radius-md);background:var(--blue);color:#fff;border:none;transition:background .15s,transform .1s}
+.btn-analyze:hover{background:#0C447C}
+.btn-analyze:active{transform:scale(0.98)}
+.score-wrap{display:flex;align-items:center;gap:1.25rem;margin-bottom:1rem}
+.score-ring{position:relative;width:96px;height:96px;flex-shrink:0}
+.score-ring svg{width:96px;height:96px}
+.score-inner{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center}
+.score-inner .sn{font-size:24px;font-weight:700}
+.score-inner .sl{font-size:10px;color:var(--text-secondary)}
+.score-meta{flex:1}
+.status-badge{display:inline-block;padding:4px 12px;border-radius:20px;font-size:12px;font-weight:600;margin-bottom:8px}
+.suitability{font-size:12px;color:var(--text-secondary);line-height:1.6}
+.bars{display:flex;flex-direction:column;gap:8px}
+.bar-row2{display:flex;flex-direction:column;gap:3px}
+.bar-lbl{display:flex;justify-content:space-between;font-size:11px}
+.bar-track{height:5px;background:var(--bg-secondary);border-radius:3px;overflow:hidden}
+.bar-fill{height:100%;border-radius:3px;transition:width .5s}
+.sugs{display:flex;flex-direction:column;gap:8px}
+.sug{display:flex;gap:10px;padding:11px 13px;border-radius:var(--radius-md)}
+.sug-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;margin-top:5px}
+.sug p.st{font-size:13px;font-weight:600;color:var(--text-primary);margin-bottom:3px}
+.sug p.sd{font-size:12px;color:var(--text-secondary);line-height:1.55}
+.full{grid-column:1/-1}
+.chart-wrap{position:relative;width:100%;height:230px}
+.chart-wrap2{position:relative;width:100%;height:260px}
+.empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;height:110px;color:var(--text-tertiary);font-size:13px;gap:8px}
+.legend-row{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:10px}
+.leg-item{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--text-secondary)}
+.leg-sq{width:10px;height:10px;border-radius:2px;flex-shrink:0}
+.param-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.ptab{padding:4px 10px;font-size:12px;border-radius:20px;cursor:pointer;border:0.5px solid var(--border-md);background:var(--bg-secondary);color:var(--text-secondary);transition:all .15s}
+.ptab:hover{border-color:var(--blue-mid);color:var(--blue)}
+.ptab.active{background:var(--blue);color:#fff;border-color:var(--blue)}
+.hist-table{width:100%;border-collapse:collapse;font-size:12px}
+.hist-table th{text-align:left;padding:7px 9px;font-weight:600;font-size:11px;color:var(--text-secondary);border-bottom:0.5px solid var(--border);text-transform:uppercase;letter-spacing:.04em}
+.hist-table td{padding:8px 9px;border-bottom:0.5px solid var(--border);color:var(--text-primary)}
+.hist-table tr:last-child td{border:none}
+.hist-table tbody tr{cursor:pointer;transition:background .1s}
+.hist-table tbody tr:hover td{background:var(--bg-secondary)}
+.hist-table tbody tr.selected td{background:var(--blue-light)}
+.view-banner{display:none;align-items:center;justify-content:space-between;padding:10px 14px;border-radius:var(--radius-md);background:var(--blue-light);margin-bottom:1rem;border:0.5px solid var(--border)}
+.view-banner.show{display:flex}
+.view-banner span{font-size:13px;color:var(--blue);font-weight:500}
+.view-banner button{font-size:12px;padding:4px 10px;border-radius:var(--radius-md);border:0.5px solid var(--border);background:var(--bg-primary);color:var(--text-primary);cursor:pointer}
+.view-banner button:hover{background:var(--bg-secondary)}
+.hist-hint{font-size:12px;color:var(--text-tertiary);margin-bottom:8px;display:none}
+.detail-panel{display:none;border:0.5px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;margin-top:1rem}
+.detail-panel.show{display:block}
+.detail-header{padding:1rem 1.25rem;border-bottom:0.5px solid var(--border);display:flex;align-items:center;justify-content:space-between;background:var(--bg-secondary)}
+.detail-header-text h3{font-size:15px;font-weight:600;color:var(--text-primary)}
+.detail-header-text p{font-size:12px;color:var(--text-secondary);margin-top:3px}
+.detail-body{display:grid;grid-template-columns:1fr 1fr;gap:0}
+.detail-section{padding:1.125rem 1.25rem}
+.detail-section+.detail-section{border-left:0.5px solid var(--border)}
+.detail-section h4{font-size:11px;font-weight:600;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.05em;margin-bottom:12px}
+.raw-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.raw-item{background:var(--bg-secondary);border-radius:var(--radius-md);padding:9px 10px;border-left:3px solid #ccc}
+.raw-item .rl{font-size:11px;color:var(--text-secondary)}
+.raw-item .rv{font-size:16px;font-weight:600;color:var(--text-primary);margin:2px 0}
+.raw-item .ru{font-size:10px;color:var(--text-tertiary)}
+.close-btn{padding:6px 14px;font-size:12px;border-radius:var(--radius-md);border:0.5px solid var(--border);background:var(--bg-primary);color:var(--text-secondary);cursor:pointer;font-weight:500}
+.close-btn:hover{background:var(--bg-secondary)}
+.detail-sugs-wrap{padding:1rem 1.25rem;border-top:0.5px solid var(--border)}
+.detail-sugs-wrap h4{font-size:11px;font-weight:600;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.05em;margin-bottom:10px}
+@media(max-width:640px){
+  .kpi-row{grid-template-columns:1fr 1fr}
+  .main-grid{grid-template-columns:1fr}
+  .detail-body{grid-template-columns:1fr}
+  .detail-section+.detail-section{border-left:none;border-top:0.5px solid var(--border)}
+}
+</style>
+</head>
+<body>
+<div class="dash">
+
+  <div class="header">
+    <div class="logo">
+      <svg viewBox="0 0 22 22" fill="none">
+        <path d="M11 2C11 2 4 10 4 14a7 7 0 0014 0C18 10 11 2 11 2z" fill="white" opacity=".95"/>
+        <path d="M8 15c.6-1.8 2.2-3 3.2-3" stroke="#185FA5" stroke-width="1.4" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div class="header-text">
+      <h1>AquaMonitor</h1>
+      <p>Water quality monitoring &amp; analysis system</p>
+    </div>
+  </div>
+
+  <div class="kpi-row">
+    <div class="kpi"><div class="kpi-label">Total readings</div><div class="kpi-val" id="kpi-total">0</div><div class="kpi-sub">All time</div></div>
+    <div class="kpi"><div class="kpi-label">Latest score</div><div class="kpi-val" id="kpi-latest">—</div><div class="kpi-sub" id="kpi-latest-sub">No data yet</div></div>
+    <div class="kpi"><div class="kpi-label">Average score</div><div class="kpi-val" id="kpi-avg">—</div><div class="kpi-sub" id="kpi-avg-sub">All readings</div></div>
+    <div class="kpi"><div class="kpi-label">Status</div><div class="kpi-val" id="kpi-status" style="font-size:14px;padding-top:4px">—</div><div class="kpi-sub">Current</div></div>
+  </div>
+
+  <div class="main-grid">
+    <div class="card">
+      <div class="card-head"><h2>Input parameters</h2><span class="section-tag">Manual entry</span></div>
+      <div class="loc-row"><input type="text" id="source-name" placeholder="Source name / location (e.g. Well A, River Krishna)"></div>
+      <div class="loc-row" style="margin-top: 10px; margin-bottom: 15px;">
+  <select id="test-case-loader" onchange="loadTestCase()" style="width:100%; padding:8px 10px; border-radius:8px; border: 0.5px solid var(--border-md); background:var(--bg-secondary); color:var(--text-primary); cursor: pointer;">
+    <option value="">-- Quick Load Test Case --</option>
+    <option value="0">Test Case 1: Ideal Water</option>
+    <option value="1">Test Case 2: Hard Borehole</option>
+    <option value="2">Test Case 3: Agricultural Runoff</option>
+    <option value="3">Test Case 4: Over-chlorinated</option>
+  </select>
+</div>
+      <div class="params-grid">
+        <div class="pg"><label>pH level</label><input type="number" id="ph" placeholder="7.0" step="0.1" min="0" max="14"><div class="unit">Scale 0–14</div></div>
+        <div class="pg"><label>Turbidity</label><input type="number" id="turbidity" placeholder="1.5" step="0.1" min="0"><div class="unit">NTU</div></div>
+        <div class="pg"><label>Dissolved oxygen</label><input type="number" id="do" placeholder="7.5" step="0.1" min="0"><div class="unit">mg/L</div></div>
+        <div class="pg"><label>TDS</label><input type="number" id="tds" placeholder="350" step="1" min="0"><div class="unit">mg/L (ppm)</div></div>
+        <div class="pg"><label>Nitrates</label><input type="number" id="nitrates" placeholder="5" step="0.1" min="0"><div class="unit">mg/L</div></div>
+        <div class="pg"><label>Temperature</label><input type="number" id="temp" placeholder="25" step="0.1"><div class="unit">°C</div></div>
+        <div class="pg"><label>Chlorine</label><input type="number" id="chlorine" placeholder="0.5" step="0.01" min="0"><div class="unit">mg/L</div></div>
+        <div class="pg"><label>Hardness</label><input type="number" id="hardness" placeholder="150" step="1" min="0"><div class="unit">mg/L CaCO₃</div></div>
+      </div>
+      <div style="display: flex; gap: 10px; margin-top: 12px;">
+  <button class="btn-analyze" onclick="analyze()" style="margin-top: 0;">Run quality analysis</button>
+  <button onclick="clearForm()" style="padding: 11px; font-size: 14px; font-weight: 600; cursor: pointer; border-radius: var(--radius-md); background: var(--bg-secondary); color: var(--text-secondary); border: 0.5px solid var(--border-md); transition: all 0.15s;">Clear</button>
+</div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Quality assessment</h2><span class="section-tag" id="result-tag">Awaiting input</span></div>
+      <div id="view-banner" class="view-banner">
+        <span id="view-banner-text">Viewing historical entry</span>
+        <button onclick="clearView()">Back to latest</button>
+      </div>
+      <div id="placeholder-state" class="empty-state">
+        <svg width="32" height="32" viewBox="0 0 32 32" fill="none" style="color:var(--text-tertiary)">
+          <path d="M16 3C16 3 7 14 7 19a9 9 0 0018 0C25 14 16 3 16 3z" stroke="currentColor" stroke-width="1.5" fill="none"/>
+          <path d="M11 20c1-2.5 3-4 5-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+        Enter values and click analyze
+      </div>
+      <div id="result-state" style="display:none">
+        <div class="score-wrap">
+          <div class="score-ring">
+            <svg viewBox="0 0 96 96">
+              <circle cx="48" cy="48" r="40" fill="none" stroke="var(--border)" stroke-width="8"/>
+              <circle id="ring-fill" cx="48" cy="48" r="40" fill="none" stroke="#185FA5" stroke-width="8" stroke-linecap="round" stroke-dasharray="251" stroke-dashoffset="251" transform="rotate(-90 48 48)" style="transition:stroke-dashoffset .7s,stroke .7s"/>
+            </svg>
+            <div class="score-inner"><span class="sn" id="score-num">—</span><span class="sl">/ 100</span></div>
+          </div>
+          <div class="score-meta">
+            <div class="status-badge" id="status-badge">—</div>
+            <div class="suitability" id="suitability"></div>
+          </div>
+        </div>
+        <div class="bars" id="bars"></div>
+      </div>
+    </div>
+
+    <div class="card full">
+      <div class="card-head"><h2>Recommendations</h2><span class="section-tag" id="sug-tag" style="display:none">Action required</span></div>
+      <div id="sugs-placeholder" class="empty-state" style="height:70px">Run an analysis to see recommendations</div>
+      <div class="sugs" id="suggestions"></div>
+    </div>
+  </div>
+
+  <div class="main-grid">
+    <div class="card full">
+      <div class="card-head"><h2>Quality score trend</h2><span class="section-tag">History</span></div>
+      <div id="trend-placeholder" class="empty-state" style="height:80px">Add readings to see trends</div>
+      <div id="trend-chart-area" style="display:none"><div class="chart-wrap"><canvas id="trendChart" role="img" aria-label="Line chart showing water quality score over time"></canvas></div></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Parameter breakdown</h2><span class="section-tag">Latest reading</span></div>
+      <div class="param-tabs" id="param-tabs"></div>
+      <div id="param-placeholder" class="empty-state" style="height:100px">Run analysis first</div>
+      <div id="param-chart-area" style="display:none"><div class="chart-wrap"><canvas id="paramChart" role="img" aria-label="Bar chart of parameter scores"></canvas></div></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Multi-parameter trend</h2><span class="section-tag">Over time</span></div>
+      <div id="multi-placeholder" class="empty-state" style="height:80px">Add 2+ readings to see</div>
+      <div id="multi-chart-area" style="display:none">
+        <div class="legend-row" id="multi-legend"></div>
+        <div class="chart-wrap2"><canvas id="multiChart" role="img" aria-label="Multi-line parameter trend chart"></canvas></div>
+      </div>
+    </div>
+
+    <div class="card full">
+      <div class="card-head" style="margin-bottom: 5px;">
+  <div style="display: flex; align-items: center; gap: 10px;">
+    <h2>Reading history</h2>
+    <span class="section-tag" id="hist-count">0 entries</span>
+  </div>
+  <button onclick="downloadCSV()" style="font-size: 11px; font-weight: 600; padding: 5px 10px; border-radius: var(--radius-md); background: var(--green); color: white; border: none; cursor: pointer; transition: opacity 0.15s;">
+    Export CSV
+  </button>
+</div>
+      <div class="hist-hint" id="hist-hint">Click any row to view full readings and suggestions for that entry</div>
+      <div id="hist-placeholder" class="empty-state">No readings recorded yet</div>
+      <div id="hist-table-wrap" style="display:none;overflow-x:auto">
+        <table class="hist-table">
+          <thead>
+            <tr><th>#</th><th>Time</th><th>Source</th><th>pH</th><th>Turbidity</th><th>DO</th><th>TDS</th><th>NO₃</th><th>Temp</th><th>Cl₂</th><th>Score</th><th>Status</th></tr>
+          </thead>
+          <tbody id="hist-body"></tbody>
+        </table>
+      </div>
+
+      <div class="detail-panel" id="detail-panel">
+        <div class="detail-header">
+          <div class="detail-header-text">
+            <h3 id="detail-title">Entry detail</h3>
+            <p id="detail-sub"></p>
+          </div>
+          <button class="close-btn" onclick="closeDetail()">Close</button>
+        </div>
+        <div class="detail-body">
+          <div class="detail-section">
+            <h4>Raw measurements</h4>
+            <div class="raw-grid" id="detail-raw"></div>
+          </div>
+          <div class="detail-section">
+            <h4>Parameter scores</h4>
+            <div class="bars" id="detail-bars"></div>
+          </div>
+        </div>
+        <div class="detail-sugs-wrap">
+          <h4>Recommendations for this reading</h4>
+          <div class="sugs" id="detail-sugs"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const LIMITS={
+  ph:{min:6.5,max:8.5,ideal:[7,7.5],label:'pH',unit:'',w:20},
+  turbidity:{min:0,max:4,ideal:[0,1],label:'Turbidity',unit:' NTU',w:15},
+  do:{min:6,max:14,ideal:[7,9],label:'Diss. O₂',unit:' mg/L',w:15},
+  tds:{min:0,max:500,ideal:[50,300],label:'TDS',unit:' ppm',w:15},
+  nitrates:{min:0,max:10,ideal:[0,5],label:'Nitrates',unit:' mg/L',w:10},
+  temp:{min:10,max:30,ideal:[15,25],label:'Temp',unit:'°C',w:10},
+  chlorine:{min:0.2,max:1,ideal:[0.2,0.5],label:'Chlorine',unit:' mg/L',w:8},
+  hardness:{min:60,max:500,ideal:[60,300],label:'Hardness',unit:' mg/L',w:7}
+};
+const KEYS=Object.keys(LIMITS);
+const PCOLS=['#378ADD','#1D9E75','#D85A30','#D4537E'];
+// Add 'Enter' key support to all input fields
+document.addEventListener('DOMContentLoaded', () => {
+  const inputs = document.querySelectorAll('.pg input, .loc-row input');
+  inputs.forEach(input => {
+    input.addEventListener('keypress', function(e) {
+      if (e.key === 'Enter') {
+        analyze();
+      }
+    });
+  });
+});
+let history=[],trendChart=null,paramChart=null,multiChart=null,activeParam=KEYS[0],selectedIdx=null,latestEntry=null;
+
+function pScore(v,l){
+  if(v<l.min||v>l.max)return 0;
+  const[lo,hi]=l.ideal;
+  if(v>=lo&&v<=hi)return 100;
+  return v<lo?Math.round(70*(v-l.min)/(lo-l.min)):Math.round(70*(l.max-v)/(l.max-hi));
+}
+
+function getStatus(s){
+  if(s>=80)return{text:'Good quality',color:'#3B6D11',bg:'#EAF3DE',suit:'Suitable for consumption (standard treatment)',tag:'Compliant'};
+  if(s>=60)return{text:'Moderate quality',color:'#854F0B',bg:'#FAEEDA',suit:'Treatment required before consumption',tag:'Caution'};
+  return{text:'Poor quality',color:'#A32D2D',bg:'#FCEBEB',suit:'Not suitable — immediate remediation needed',tag:'Alert'};
+}
+
+function sColor(s){return s>=80?'#639922':s>=60?'#BA7517':'#E24B4A';}
+
+function buildSugData(vals){
+  const sugs=[];
+  if(vals.ph<LIMITS.ph.min)sugs.push({lvl:'bad',t:'Low pH — acidic water',d:`pH ${vals.ph.toFixed(1)} is below 6.5. Dose lime or soda ash to raise pH. Acidic water corrodes pipes and leaches heavy metals.`});
+  if(vals.ph>LIMITS.ph.max)sugs.push({lvl:'bad',t:'High pH — alkaline water',d:`pH ${vals.ph.toFixed(1)} exceeds 8.5. Use CO₂ injection or citric acid dosing. High pH reduces chlorine effectiveness.`});
+  if(vals.turbidity>LIMITS.turbidity.max)sugs.push({lvl:'bad',t:'Turbidity above limit',d:`${vals.turbidity.toFixed(1)} NTU exceeds 4 NTU. Apply coagulation-flocculation then sand filtration. Turbid water may harbour pathogens.`});
+  if(vals.do<LIMITS.do.min)sugs.push({lvl:'warn',t:'Low dissolved oxygen',d:`DO at ${vals.do.toFixed(1)} mg/L. Use cascade or diffused-air aerators. Low DO indicates organic contamination.`});
+  if(vals.tds>LIMITS.tds.max)sugs.push({lvl:'warn',t:'High total dissolved solids',d:`TDS at ${vals.tds} ppm exceeds 500 ppm. Consider reverse osmosis or ion exchange treatment.`});
+  if(vals.nitrates>LIMITS.nitrates.max)sugs.push({lvl:'bad',t:'Nitrate contamination',d:`${vals.nitrates.toFixed(1)} mg/L exceeds 10 mg/L WHO limit. Use RO, ion exchange, or biological denitrification. Risk for infants.`});
+  if(vals.temp>LIMITS.temp.max)sugs.push({lvl:'warn',t:'Elevated temperature',d:`${vals.temp.toFixed(1)}°C promotes microbial growth. Store in cooler conditions or increase chlorine dosage.`});
+  if(vals.chlorine<LIMITS.chlorine.min)sugs.push({lvl:'warn',t:'Insufficient chlorine residual',d:`Chlorine at ${vals.chlorine.toFixed(2)} mg/L is below 0.2 mg/L minimum. Increase dosing to maintain disinfection.`});
+  if(vals.chlorine>LIMITS.chlorine.max)sugs.push({lvl:'info',t:'Excess chlorine',d:`${vals.chlorine.toFixed(2)} mg/L exceeds 1 mg/L. Reduce dosing — excess chlorine forms disinfection by-products (THMs).`});
+  if(vals.hardness>LIMITS.hardness.max)sugs.push({lvl:'info',t:'Very hard water',d:`Hardness at ${vals.hardness} mg/L causes scale buildup in pipes and appliances. Ion exchange softening recommended.`});
+  if(sugs.length===0)sugs.push({lvl:'ok',t:'All parameters within acceptable range',d:'Water quality is good. Maintain regular monitoring — weekly for treatment plants, monthly for boreholes.'});
+  return sugs;
+}
+
+function renderSugs(sugs,container){
+  const s={bad:{bg:'#FCEBEB',dot:'#E24B4A'},warn:{bg:'#FAEEDA',dot:'#BA7517'},info:{bg:'#E6F1FB',dot:'#378ADD'},ok:{bg:'#EAF3DE',dot:'#639922'}};
+  container.innerHTML='';
+  for(const sg of sugs){
+    const st=s[sg.lvl];
+    container.innerHTML+=`<div class="sug" style="background:${st.bg}"><div class="sug-dot" style="background:${st.dot}"></div><div><p class="st">${sg.t}</p><p class="sd">${sg.d}</p></div></div>`;
+  }
+}
+
+function renderBars(scores,container){
+  container.innerHTML='';
+  for(const k of KEYS){
+    const sc=scores[k],c=sColor(sc);
+    container.innerHTML+=`<div class="bar-row2"><div class="bar-lbl"><span style="color:var(--text-secondary)">${LIMITS[k].label}</span><span style="color:${c};font-weight:600">${sc}/100</span></div><div class="bar-track"><div class="bar-fill" style="width:${sc}%;background:${c}"></div></div></div>`;
+  }
+}
+
+function showAssessment(entry,isHistorical){
+  document.getElementById('placeholder-state').style.display='none';
+  document.getElementById('result-state').style.display='block';
+  const banner=document.getElementById('view-banner');
+  if(isHistorical){
+    banner.classList.add('show');
+    document.getElementById('view-banner-text').textContent=`Viewing: ${entry.source} — ${fmt(entry.time)}`;
+  } else {
+    banner.classList.remove('show');
+  }
+  document.getElementById('result-tag').textContent=entry.st.tag;
+  document.getElementById('score-num').textContent=entry.overall;
+  const ring=document.getElementById('ring-fill');
+  ring.setAttribute('stroke-dashoffset',Math.round(251-(251*entry.overall/100)));
+  ring.setAttribute('stroke',sColor(entry.overall));
+  const badge=document.getElementById('status-badge');
+  badge.textContent=entry.st.text;badge.style.background=entry.st.bg;badge.style.color=entry.st.color;
+  document.getElementById('suitability').textContent=entry.st.suit;
+  renderBars(entry.scores,document.getElementById('bars'));
+  const sugs=buildSugData(entry.vals);
+  document.getElementById('sugs-placeholder').style.display='none';
+  renderSugs(sugs,document.getElementById('suggestions'));
+  const tag=document.getElementById('sug-tag');
+  tag.style.display='inline-block';
+  tag.textContent=sugs[0].lvl==='ok'?'All clear':sugs.some(s=>s.lvl==='bad')?'Immediate action':'Attention needed';
+}
+
+function clearView(){
+  if(latestEntry){
+    selectedIdx=null;
+    showAssessment(latestEntry,false);
+    closeDetail();
+    updateHistory();
+  }
+}
+
+function openDetail(idx){
+  const e=history[idx];
+  document.getElementById('detail-panel').classList.add('show');
+  document.getElementById('detail-title').textContent=`Reading #${idx+1} — ${e.source}`;
+  document.getElementById('detail-sub').textContent=`${fmt(e.time)}  ·  Overall score: ${e.overall}/100`;
+  const rawDefs=[
+    {k:'ph',label:'pH',dp:1,unit:''},
+    {k:'turbidity',label:'Turbidity',dp:1,unit:'NTU'},
+    {k:'do',label:'Dissolved O₂',dp:1,unit:'mg/L'},
+    {k:'tds',label:'TDS',dp:0,unit:'ppm'},
+    {k:'nitrates',label:'Nitrates',dp:1,unit:'mg/L'},
+    {k:'temp',label:'Temperature',dp:1,unit:'°C'},
+    {k:'chlorine',label:'Chlorine',dp:2,unit:'mg/L'},
+    {k:'hardness',label:'Hardness',dp:0,unit:'mg/L'},
+  ];
+  const rawEl=document.getElementById('detail-raw');rawEl.innerHTML='';
+  for(const d of rawDefs){
+    const v=parseFloat(e.vals[d.k]);
+    const sc=e.scores[d.k];
+    const c=sColor(sc);
+    rawEl.innerHTML+=`<div class="raw-item" style="border-left-color:${c}"><div class="rl">${d.label}</div><div class="rv">${d.dp===0?v:v.toFixed(d.dp)}</div><div class="ru">${d.unit}</div></div>`;
+  }
+  renderBars(e.scores,document.getElementById('detail-bars'));
+  renderSugs(buildSugData(e.vals),document.getElementById('detail-sugs'));
+  setTimeout(()=>document.getElementById('detail-panel').scrollIntoView({behavior:'smooth',block:'nearest'}),60);
+}
+
+function closeDetail(){
+  document.getElementById('detail-panel').classList.remove('show');
+  document.querySelectorAll('#hist-body tr').forEach(r=>r.classList.remove('selected'));
+  selectedIdx=null;
+}
+
+function analyze(){
+  const vals={};
+  for(const k of KEYS){
+    const v=parseFloat(document.getElementById(k).value);
+    if(isNaN(v)){alert('Please fill in all 8 parameter fields.');return;}
+    vals[k]=v;
+  }
+  const source=document.getElementById('source-name').value||'Unknown source';
+  let total=0,tw=0;const scores={};
+  for(const k of KEYS){scores[k]=pScore(vals[k],LIMITS[k]);total+=scores[k]*LIMITS[k].w;tw+=LIMITS[k].w;}
+  const overall=Math.round(total/tw);
+  const st=getStatus(overall);
+  const entry={time:new Date(),source,vals,scores,overall,st};
+  history.push(entry);latestEntry=entry;selectedIdx=null;
+  showAssessment(entry,false);
+  updateKPIs();updateTrend();updateParam();updateMulti();updateHistory();
+  closeDetail();
+  // Smooth scroll to the results
+  document.getElementById('result-state').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function fmt(d){return d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+' '+d.toLocaleDateString([],{month:'short',day:'numeric'});}
+
+function updateKPIs(){
+  document.getElementById('kpi-total').textContent=history.length;
+  const last=history[history.length-1];
+  document.getElementById('kpi-latest').textContent=last.overall;
+  document.getElementById('kpi-latest').style.color=sColor(last.overall);
+  document.getElementById('kpi-latest-sub').textContent=last.source;
+  const avg=Math.round(history.reduce((a,b)=>a+b.overall,0)/history.length);
+  document.getElementById('kpi-avg').textContent=avg;
+  document.getElementById('kpi-avg').style.color=sColor(avg);
+  document.getElementById('kpi-avg-sub').textContent=`${history.length} reading${history.length>1?'s':''}`;
+  document.getElementById('kpi-status').textContent=last.st.text;
+  document.getElementById('kpi-status').style.color=last.st.color;
+}
+
+function updateTrend(){
+  document.getElementById('trend-placeholder').style.display='none';
+  document.getElementById('trend-chart-area').style.display='block';
+  const labels=history.map((e,i)=>`#${i+1} ${e.source.length>12?e.source.slice(0,12)+'…':e.source}`);
+  const data=history.map(e=>e.overall);
+  const bds=data.map(v=>sColor(v));
+  if(trendChart)trendChart.destroy();
+  trendChart=new Chart(document.getElementById('trendChart'),{
+    type:'line',
+    data:{labels,datasets:[{label:'Score',data,borderColor:'#185FA5',backgroundColor:'rgba(55,138,221,0.07)',borderWidth:2.5,pointBackgroundColor:bds,pointBorderColor:bds,pointRadius:5,fill:true,tension:0.35}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`Score: ${c.raw}/100`}}},scales:{y:{min:0,max:100,ticks:{stepSize:20,font:{size:11}},grid:{color:'rgba(128,128,128,0.08)'}},x:{ticks:{font:{size:10},maxRotation:30},grid:{display:false}}}}
+  });
+}
+
+function buildParamTabs(){
+  const tabs=document.getElementById('param-tabs');tabs.innerHTML='';
+  KEYS.forEach(k=>{
+    const b=document.createElement('div');
+    b.className='ptab'+(k===activeParam?' active':'');
+    b.textContent=LIMITS[k].label;
+    b.onclick=()=>{activeParam=k;buildParamTabs();updateParam();};
+    tabs.appendChild(b);
+  });
+}
+
+function updateParam(){
+  if(!history.length)return;
+  document.getElementById('param-placeholder').style.display='none';
+  document.getElementById('param-chart-area').style.display='block';
+  buildParamTabs();
+  const last=history[history.length-1];
+  const labels=KEYS.map(k=>LIMITS[k].label);
+  const data=KEYS.map(k=>last.scores[k]);
+  const bgs=data.map(s=>s>=80?'rgba(99,153,34,0.15)':s>=60?'rgba(186,117,23,0.15)':'rgba(226,75,74,0.15)');
+  const bds=data.map(s=>sColor(s));
+  if(paramChart)paramChart.destroy();
+  paramChart=new Chart(document.getElementById('paramChart'),{
+    type:'bar',
+    data:{labels,datasets:[{label:'Score',data,backgroundColor:bgs,borderColor:bds,borderWidth:2,borderRadius:5}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`Score: ${c.raw}/100`}}},scales:{y:{min:0,max:100,ticks:{stepSize:25,font:{size:11}},grid:{color:'rgba(128,128,128,0.08)'}},x:{ticks:{font:{size:10}},grid:{display:false}}}}
+  });
+}
+
+function updateMulti(){
+  if(history.length<2){document.getElementById('multi-placeholder').style.display='flex';return;}
+  document.getElementById('multi-placeholder').style.display='none';
+  document.getElementById('multi-chart-area').style.display='block';
+  const showKeys=['ph','turbidity','do','tds'];
+  const labels=history.map((e,i)=>`#${i+1}`);
+  const legend=document.getElementById('multi-legend');legend.innerHTML='';
+  const datasets=showKeys.map((k,i)=>{
+    const c=PCOLS[i];
+    legend.innerHTML+=`<span class="leg-item"><span class="leg-sq" style="background:${c}"></span>${LIMITS[k].label}</span>`;
+    return{label:LIMITS[k].label,data:history.map(e=>Math.round(pScore(parseFloat(e.vals[k]),LIMITS[k]))),borderColor:c,backgroundColor:'transparent',borderWidth:2,pointRadius:4,tension:0.35};
+  });
+  if(multiChart)multiChart.destroy();
+  multiChart=new Chart(document.getElementById('multiChart'),{
+    type:'line',
+    data:{labels,datasets},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{min:0,max:100,ticks:{stepSize:25,font:{size:11}},grid:{color:'rgba(128,128,128,0.08)'}},x:{ticks:{font:{size:11}},grid:{display:false}}}}
+  });
+}
+
+function updateHistory(){
+  const n=history.length;
+  document.getElementById('hist-count').textContent=`${n} entr${n===1?'y':'ies'}`;
+  const hint=document.getElementById('hist-hint');
+  if(n>0){hint.style.display='block';}
+  document.getElementById('hist-placeholder').style.display='none';
+  document.getElementById('hist-table-wrap').style.display='block';
+  const tbody=document.getElementById('hist-body');tbody.innerHTML='';
+  [...history].reverse().forEach((e,ri)=>{
+    const i=history.length-1-ri;
+    const num=i+1;
+    const c=sColor(e.overall);
+    const tr=document.createElement('tr');
+    if(selectedIdx===i)tr.classList.add('selected');
+    tr.innerHTML=`
+      <td style="color:var(--text-tertiary)">${num}</td>
+      <td style="color:var(--text-secondary)">${fmt(e.time)}</td>
+      <td style="font-weight:600">${e.source}</td>
+      <td>${e.vals.ph.toFixed(1)}</td>
+      <td>${e.vals.turbidity.toFixed(1)}</td>
+      <td>${e.vals.do.toFixed(1)}</td>
+      <td>${e.vals.tds}</td>
+      <td>${e.vals.nitrates.toFixed(1)}</td>
+      <td>${e.vals.temp.toFixed(1)}</td>
+      <td>${e.vals.chlorine.toFixed(2)}</td>
+      <td style="font-weight:700;color:${c}">${e.overall}</td>
+      <td><span style="font-size:11px;padding:3px 9px;border-radius:20px;background:${e.st.bg};color:${e.st.color};font-weight:500">${e.st.text}</span></td>`;
+    tr.onclick=()=>{
+      selectedIdx=i;
+      document.querySelectorAll('#hist-body tr').forEach(r=>r.classList.remove('selected'));
+      tr.classList.add('selected');
+      showAssessment(e,true);
+      openDetail(i);
+    };
+    tbody.appendChild(tr);
+  });
+}
+const testCases = [
+  { source: "Ideal water", ph: 7.2, turbidity: 0.5, do: 8.0, tds: 200, nitrates: 2.0, temp: 20, chlorine: 0.35, hardness: 150 },
+  { source: "Hard borehole", ph: 7.8, turbidity: 1.2, do: 7.2, tds: 480, nitrates: 4.5, temp: 22, chlorine: 0.45, hardness: 480 },
+  { source: "Agricultural runoff", ph: 6.2, turbidity: 6.5, do: 5.5, tds: 620, nitrates: 14, temp: 26, chlorine: 0.10, hardness: 200 },
+  { source: "Over-chlorinated", ph: 7.1, turbidity: 0.8, do: 8.5, tds: 180, nitrates: 1.5, temp: 18, chlorine: 1.5, hardness: 130 }
+];
+
+function loadTestCase() {
+  const idx = document.getElementById('test-case-loader').value;
+  if(idx === "") return; // Do nothing if default selected
+  
+  const tc = testCases[idx];
+  document.getElementById('source-name').value = tc.source;
+  document.getElementById('ph').value = tc.ph;
+  document.getElementById('turbidity').value = tc.turbidity;
+  document.getElementById('do').value = tc.do;
+  document.getElementById('tds').value = tc.tds;
+  document.getElementById('nitrates').value = tc.nitrates;
+  document.getElementById('temp').value = tc.temp;
+  document.getElementById('chlorine').value = tc.chlorine;
+  document.getElementById('hardness').value = tc.hardness;
+}
+function downloadCSV() {
+  if (history.length === 0) {
+    alert("No readings available to export. Please run an analysis first.");
+    return;
+  }
+
+  // 1. Create the Header Row
+  let csvContent = "data:text/csv;charset=utf-8,";
+  csvContent += "Date & Time,Source Location,pH,Turbidity (NTU),Dissolved O2 (mg/L),TDS (ppm),Nitrates (mg/L),Temperature (C),Chlorine (mg/L),Hardness (mg/L),WQI Score,Status\n";
+
+  // 2. Add the Data Rows
+  history.forEach(function(e) {
+    let row = [
+      `"${e.time.toLocaleString()}"`, // Wrap in quotes to handle commas in dates
+      `"${e.source}"`,                // Wrap in quotes to handle spaces/commas in names
+      e.vals.ph,
+      e.vals.turbidity,
+      e.vals.do,
+      e.vals.tds,
+      e.vals.nitrates,
+      e.vals.temp,
+      e.vals.chlorine,
+      e.vals.hardness,
+      e.overall,
+      `"${e.st.text}"`
+    ].join(",");
+    csvContent += row + "\r\n";
+  });
+
+  // 3. Trigger the browser download
+  const encodedUri = encodeURI(csvContent);
+  const link = document.createElement("a");
+  link.setAttribute("href", encodedUri);
+  link.setAttribute("download", "AquaMonitor_Session_Report.csv");
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+}
+function clearForm() {
+  KEYS.forEach(k => document.getElementById(k).value = '');
+  document.getElementById('source-name').value = '';
+  document.getElementById('source-name').focus(); // Puts the cursor back at the top
+}
+</script>
+</body>
+</html>
